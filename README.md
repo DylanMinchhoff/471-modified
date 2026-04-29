@@ -1,0 +1,45 @@
+# CISC471 Compiler Project
+
+## Description
+This is part of the compiler project for cisc471.
+
+## Running the compiler
+
+
+
+## Prerequisites
+
+1. Install `git`: https://git-scm.com/downloads
+
+2. Install `uv`: https://docs.astral.sh/uv/getting-started/installation/
+
+3. Install `python`: 
+
+    ```console
+    uv python install
+    ```
+
+## Installation
+
+1. Clone the repository
+
+2. Install pre-commit hooks
+    ```console
+    471c$ uv run pre-commit install
+    ```
+
+3. Install dependencies:
+    ```console
+    471c$ uv sync
+    ```
+
+# Usage
+
+* Run tests
+
+    ```console
+    471c$ uv run pytest
+    ```
+
+    Test report is in `report.html`.
+    Coverage report is in `htmlcov/index.html`.

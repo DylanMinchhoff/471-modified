@@ -1,0 +1,199 @@
+from collections.abc import Mapping
+from functools import partial
+from typing import cast
+from llvmlite import ir  #  type: ignore
+from lactose import (
+    Program,
+    Atom,
+    Int,
+    Var,
+    Bool,
+    Unit,
+    Expression,
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    LessThan,
+    EqualTo,
+    GreaterThanOrEqualTo,
+    Tuple,
+    Get,
+    Set,
+    Copy,
+    Global,
+    Statement,
+    Let,
+    Apply,
+    If,
+    Halt,
+    Error,
+)
+
+i1 = cast(ir.IntType, ir.IntType(1))
+i8 = cast(ir.IntType, ir.IntType(8))
+i64 = cast(ir.IntType, ir.IntType(64))
+
+
+def lower(
+    program: Program,
+) -> ir.Module:
+    module = ir.Module()
+
+    ir.Function(module, ir.FunctionType(i64.as_pointer(), [i64]), "malloc")
+
+    atoi = ir.Function(module, ir.FunctionType(i64, [i8.as_pointer()]), "atoi")
+
+    ir.Function(module, ir.FunctionType(i64, [i64]), name="exit")
+
+    for name, abs in program.functions.items():
+        fun = ir.Function(module, ir.FunctionType(i64, [i64 for _ in abs.parameters]), name)  # type: ignore
+        fun.calling_convention = "tailcc"
+        env = {p: v for p, v in zip(abs.parameters, fun.args, strict=True)}
+        lower_statement(abs.body, env, ir.IRBuilder(fun.append_basic_block()))
+
+    start = ir.Function(module, ir.FunctionType(i64, [i64 for _ in program.parameters]), "_start")  # type: ignore
+    start.calling_convention = "tailcc"
+    env = {p: a for p, a in zip(program.parameters, start.args, strict=True)}
+    lower_statement(program.body, env, ir.IRBuilder(start.append_basic_block()))
+
+    main = ir.Function(module, ir.FunctionType(i64, [i64, i8.as_pointer().as_pointer()]), "main")
+    builder = ir.IRBuilder(main.append_basic_block())
+    _argc, argv = main.args
+    builder.ret(  # type:ignore
+        builder.call(  # type:ignore
+            start,
+            [
+                builder.call(atoi, [builder.load(builder.gep(argv, [ir.Constant(i64, i + 1)]))])  # type: ignore
+                for i, _ in enumerate(program.parameters)
+            ],
+        )
+    )
+
+    return module
+
+
+def lower_statement(
+    statement: Statement,
+    env: Mapping[str, ir.Value],
+    builder: ir.IRBuilder,
+) -> None:
+    atom = partial(lower_atom, env=env, builder=builder)
+    recur = partial(lower_statement, env=env, builder=builder)
+    expr = partial(lower_expression, env=env, builder=builder)
+
+    match statement:
+        case Let(name, value, next):
+            return recur(next, env={**env, name: expr(value)})
+
+        case If(condition, then, otherwise):
+            with builder.if_else(builder.trunc(atom(condition), i1)) as (  # type: ignore
+                ifTrue,  # type: ignore
+                ifFalse,  # type: ignore
+            ):  # type: ignore
+                with ifTrue:
+                    recur(then)
+                with ifFalse:
+                    recur(otherwise)
+            builder.unreachable()
+
+        case Apply(callee, arguments):
+            builder.ret(  # type: ignore
+                builder.call(  # type: ignore
+                    fn=builder.inttoptr(  # type: ignore
+                        atom(callee),
+                        ir.FunctionType(i64, [i64 for _ in arguments]).as_pointer(),
+                    ),
+                    args=[atom(argument) for argument in arguments],
+                    tail="musttail",  # type: ignore
+                    cconv="tailcc",
+                )
+            )
+
+        case Halt(value):  # pragma: no branch
+            builder.ret(atom(value))  # type: ignore
+
+        case Error(val):
+            val = atom(val)
+            exit_fn = builder.module.get_global("exit")  # type: ignore
+            builder.call(exit_fn, [val])  # type: ignore
+            builder.unreachable()
+
+
+def lower_expression(
+    expression: Expression,
+    env: Mapping[str, ir.Value],
+    builder: ir.IRBuilder,
+) -> ir.Value:
+    atom = partial(lower_atom, env=env, builder=builder)
+
+    match expression:
+        case Add(x, y):
+            return builder.add(atom(x), atom(y))  # type: ignore
+
+        case Subtract(x, y):
+            return builder.sub(atom(x), atom(y))  # type: ignore
+
+        case Multiply(x, y):
+            return builder.mul(atom(x), atom(y))  # type: ignore
+
+        case Divide(x, y):
+            return builder.sdiv(atom(x), atom(y))  # type: ignore
+
+        case LessThan(x, y):
+            return builder.zext(builder.icmp_signed("<", atom(x), atom(y)), typ=i64)  # type: ignore
+
+        case EqualTo(x, y):
+            return builder.zext(builder.icmp_signed("==", atom(x), atom(y)), typ=i64)  # type: ignore
+
+        case GreaterThanOrEqualTo(x, y):
+            return builder.zext(builder.icmp_signed(">=", atom(x), atom(y)), typ=i64)  # type: ignore
+
+        case Tuple(xs):
+            base = builder.call(builder.module.get_global("malloc"), [ir.Constant(i64, len(xs) * 8)])  # type: ignore
+
+            for i, x in enumerate(xs):
+                builder.store(value=atom(x), ptr=builder.gep(base, [ir.Constant(i64, i)]))  # type: ignore
+
+            return builder.ptrtoint(base, typ=i64)  # type: ignore
+
+        case Get(base, index):
+            return builder.load(  # type: ignore
+                builder.gep(builder.inttoptr(atom(base), typ=i64.as_pointer()), [atom(index)]),  # type: ignore
+                typ=i64,  # type: ignore
+            )  # type: ignore
+
+        case Set(base, index, value):
+            builder.store(  # type: ignore
+                atom(value),
+                builder.gep(builder.inttoptr(atom(base), i64.as_pointer()), [atom(index)]),  # type: ignore
+            )
+            return ir.Constant(i64, 0)
+
+        case Copy(value):
+            return atom(value)
+
+        case Global(name):
+            return builder.ptrtoint(builder.module.get_global(name), typ=i64)  # type: ignore
+
+
+def lower_atom(
+    atom: Atom,
+    env: Mapping[str, ir.Value],
+    builder: ir.IRBuilder,
+) -> ir.Value:
+    match atom:
+        case Int(i):
+            return ir.Constant(i64, i)
+
+        case Var(name):
+            return env[name]
+
+        case Bool(b):
+            return builder.zext(ir.Constant(i1, b), typ=i64)  # type: ignore
+
+        case Unit():
+            return ir.Constant(i64, 0)
+
+
+# fadd for floating point

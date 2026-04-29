@@ -1,0 +1,44 @@
+Program(
+    parameters=['_n0'], 
+    body=Let(
+        name='_t2', 
+        value=Global(name='_f0'), 
+        body=Let(
+            name='_j0', 
+            value=Tuple(
+                components=[Var(name='_t2')]
+            ), 
+            body=
+            If(
+                condition=Var(name='_n0'), 
+                consequent=Let(
+                    name='_t3', 
+                    value=Get(tuple=Var(name='_j0'), 
+                    index=Int(value=0)
+                    ), 
+                    body=Apply(
+                        callee=Var(name='_t3'), 
+                        arguments=[Var(name='_j0'), 
+                        Int(value=42)]
+                    )
+                ), 
+                alternative=Let(
+                    name='_t4', 
+                    value=Get(
+                        tuple=Var(name='_j0'), 
+                        index=Int(value=0)
+                    ), 
+                    body=Apply(
+                        callee=Var(name='_t4'), 
+                        arguments=[Var(name='_j0'), 
+                        Int(value=99)]
+                    )
+                )
+            )
+        )
+    ), 
+    functions={'_f0': Lambda(
+        parameters=['_t1', '_t0'], 
+        body=Halt(value=Var(name='_t0'))
+        )}
+)
