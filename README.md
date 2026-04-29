@@ -2,10 +2,40 @@
 
 ## Description
 This is part of the compiler project for cisc471.
+The project lowers from a lisp-like syntax to llvm ir.
 
 ## Running the compiler
 
+Running an indivigual file
+```console
+python "src/main.py" "file.txt" --run
+```
 
+All options
+```console
+usage: 471c [-h] [-o OUTPUT] [--run] [--args [ARGS ...]] input
+
+positional arguments:
+  input
+
+options:
+  -h, --help           show this help message and exit
+  -o, --output OUTPUT
+  --run
+  --args [ARGS ...]
+```
+
+## Examples
+
+Divides the input number by 4
+```lisp
+(program (n) (/ 4 n))
+```
+
+Calculates the first 10 numbers of fibannacci
+```lisp
+TODO: add example
+```
 
 ## Prerequisites
 
