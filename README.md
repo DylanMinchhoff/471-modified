@@ -32,9 +32,31 @@ Divides the input number by 4
 (program (n) (/ 4 n))
 ```
 
-Calculates the first 10 numbers of fibannacci
+Calculates the first n numbers of fibannacci
 ```lisp
-TODO: add example
+(program (n)
+  (let ((x n)
+        (a (cell 0))   
+        // F(0)
+        (b (cell 1))
+        // F(1)   
+        (i (cell 0)))
+    (begin
+      (while (< (^ i) x)
+        (let ((temp (^ b)))
+          (begin
+            (:= b (+ (^ a) (^ b)))  
+            // b = a + b
+            (:= a temp)             
+            // a = old b
+            (:= i (+ (^ i) 1))
+          )
+        )
+      )
+      (^ a)
+    )
+  )
+)
 ```
 
 ## Prerequisites

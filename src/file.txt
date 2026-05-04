@@ -1,1 +1,22 @@
-(program (n) (+ 100 (/ 4 n)))
+(program (n)
+  (let ((x n)
+        (a (cell 0))   
+        // F(0)
+        (b (cell 1))   
+        (i (cell 0)))
+    (begin
+      (while (< (^ i) x)
+        (let ((temp (^ b)))
+          (begin
+            (:= b (+ (^ a) (^ b)))  
+            // b = a + b
+            (:= a temp)             
+            // a = old b
+            (:= i (+ (^ i) 1))
+          )
+        )
+      )
+      (^ a)
+    )
+  )
+)
